@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>طاولة زهر ثلاثية الأبعاد - فرنجية، محبوسة، طويلة، 31</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #140e0a; font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      color: #f8efe2; user-select: none;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
+    .glass-panel {
+      background: rgba(24, 15, 10, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 169, 94, 0.32); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+    }
+    .gold-text { color: #e6c278; }
+    .btn-gold {
+      background: linear-gradient(135deg, #d7ae5e 0%, #a9772c 100%); color: #1c1209; font-weight: 800;
+      border: 1px solid rgba(255, 232, 180, 0.5); box-shadow: 0 6px 20px rgba(215, 174, 94, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-gold:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 8px 26px rgba(215, 174, 94, 0.48); }
+    .btn-gold:active:not(:disabled) { transform: translateY(1px); }
+    .btn-gold:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    .btn-dark { background: rgba(45, 28, 18, 0.85); border: 1px solid rgba(212, 169, 94, 0.3); color: #f4e6cf; transition: all 0.15s ease; }
+    .btn-dark:hover:not(:disabled) { background: rgba(68, 42, 26, 0.95); border-color: rgba(230, 194, 120, 0.65); }
+    .btn-dark:disabled { opacity: 0.4; cursor: not-allowed; }
+    .die-chip {
+      width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 16px; background: linear-gradient(145deg, #fffdf7, #e8dcc4); color: #1f140c;
+      border: 1px solid rgba(180, 140, 80, 0.7); box-shadow: 0 3px 8px rgba(0,0,0,0.35), inset 0 1px 0 #ffffff;
+      transition: all 0.2s ease;
+    }
+    .die-chip.used { opacity: 0.32; transform: scale(0.88); filter: grayscale(0.7); }
+    .die-chip.active-die { box-shadow: 0 0 12px rgba(230, 194, 120, 0.85), 0 3px 8px rgba(0,0,0,0.35); border-color: #e6c278; }
+    .variant-card { background: rgba(38, 23, 15, 0.8); border: 1.5px solid rgba(212, 169, 94, 0.22); transition: all 0.18s ease; cursor: pointer; }
+    .variant-card:hover { border-color: rgba(230, 194, 120, 0.55); background: rgba(54, 34, 22, 0.9); }
+    .variant-card.selected { border-color: #e6c278; background: rgba(82, 50, 28, 0.92); box-shadow: 0 0 0 1px rgba(230, 194, 120, 0.4), 0 8px 20px rgba(0,0,0,0.4); }
+    .toast {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @keyframes pulseRing { 0%, 100% { box-shadow: 0 0 0 0 rgba(230, 194, 120, 0.55); } 50% { box-shadow: 0 0 0 8px rgba(230, 194, 120, 0); } }
+    .pulse-roll { animation: pulseRing 1.8s infinite; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <header class="fixed top-2 left-2 right-2 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-3 pointer-events-auto">
+      <div class="flex flex-col leading-tight">
+        <span id="hud-variant" class="text-xs font-extrabold gold-text">فرنجية</span>
+        <span id="hud-mode" class="text-[11px] text-amber-100/70">ضد الكمبيوتر</span>
+      </div>
+      <div class="h-7 w-px bg-amber-200/20"></div>
+      <div id="badge-w" class="flex items-center gap-1.5 px-2 py-0.5 rounded-xl border border-transparent transition-all">
+        <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-white to-amber-200 border border-amber-700/40 shadow"></span>
+        <div class="flex flex-col leading-none">
+          <span class="text-[11px] font-bold">الأبيض</span>
+          <span class="text-[10px] text-amber-100/70">عد: <b id="pip-w">167</b></span>
+        </div>
+        <span id="score-w" class="text-sm font-extrabold gold-text pr-1">0</span>
+      </div>
+      <span class="text-xs text-amber-200/40">-</span>
+      <div id="badge-b" class="flex items-center gap-1.5 px-2 py-0.5 rounded-xl border border-transparent transition-all">
+        <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-stone-600 to-stone-950 border border-amber-300/40 shadow"></span>
+        <div class="flex flex-col leading-none">
+          <span class="text-[11px] font-bold" id="label-b">الكمبيوتر</span>
+          <span class="text-[10px] text-amber-100/70">عد: <b id="pip-b">167</b></span>
+        </div>
+        <span id="score-b" class="text-sm font-extrabold gold-text pr-1">0</span>
+      </div>
+      <span id="target-badge" class="hidden text-[10px] bg-amber-500/20 text-amber-200 px-2 py-0.5 rounded-full border border-amber-400/30">إلى 31</span>
+    </div>
+
+    <div id="hud-turn-box" class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5 pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <span id="turn-dot" class="w-3 h-3 rounded-full bg-amber-100 shadow"></span>
+        <span id="turn-text" class="text-xs font-bold whitespace-nowrap">دور الأبيض</span>
+      </div>
+      <div id="dice-tray" class="flex items-center gap-1.5 min-h-[34px]">
+        <span class="text-[11px] text-amber-100/60">جاهز للرمي</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-undo" class="btn-dark rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1" title="تراجع عن آخر نقلة" disabled>
+        <span>↩</span><span class="hidden sm:inline">تراجع</span>
+      </button>
+      <button id="btn-cam" class="btn-dark rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1" title="تغيير زاوية الكاميرا">
+        <span>🎥</span><span class="hidden md:inline" id="cam-label">ثلاثي الأبعاد</span>
+      </button>
+      <button id="btn-sound" class="btn-dark rounded-xl px-2.5 py-2 text-xs font-bold" title="كتم / تشغيل الصوت">🔊</button>
+      <button id="btn-rules" class="btn-dark rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1" title="قواعد اللعبة">
+        <span>📖</span><span class="hidden sm:inline">القواعد</span>
+      </button>
+      <button id="btn-menu" class="btn-dark rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1" title="تغيير اللعبة / لعبة جديدة">
+        <span>⚙️</span><span class="hidden sm:inline">القائمة</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast glass-panel rounded-full px-4 py-1.5 text-xs font-bold gold-text whitespace-nowrap"></div>
+
+  <footer class="fixed bottom-3 left-0 right-0 z-30 flex items-center justify-center gap-3 px-3 pointer-events-none">
+    <button id="btn-roll" class="btn-gold pulse-roll rounded-2xl px-6 py-3 text-sm sm:text-base flex items-center gap-2 pointer-events-auto">
+      <span>🎲</span><span id="btn-roll-text">ارمِ الزهر</span>
+    </button>
+    <button id="btn-bearoff" class="hidden btn-gold rounded-2xl px-5 py-3 text-sm flex items-center gap-2 pointer-events-auto">
+      <span>🏁</span><span>جمع الحجر المختار</span>
+    </button>
+    <button id="btn-hint" class="btn-dark rounded-2xl px-3.5 py-3 text-xs sm:text-sm font-bold pointer-events-auto" title="إظهار اقتراح لنقلة ذكية">
+      💡 <span class="hidden sm:inline">تلميح</span>
+    </button>
+  </footer>
+
+  <div id="status-tip" class="fixed bottom-3 right-3 z-20 glass-panel rounded-xl px-3 py-1.5 text-[11px] text-amber-100/80 hidden lg:block pointer-events-none">
+    اسحب لتحريك الكاميرا • انقر على الحجر ثم الخانة المضاءة
+  </div>
+
+  <div id="menu-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/65 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl w-full max-w-xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto">
+      <div class="text-center mb-4">
+        <div class="text-2xl sm:text-3xl font-extrabold gold-text tracking-wide">طاولة زهر ثلاثية الأبعاد</div>
+        <p class="text-xs sm:text-sm text-amber-100/75 mt-1">اختر نوع الطاولة المعروفة وطريقة اللعب</p>
+      </div>
+      <div class="mb-4">
+        <div class="text-xs font-bold text-amber-200/80 mb-2">نوع اللعبة</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="variant-grid">
+          <div class="variant-card selected rounded-2xl p-3" data-variant="franjieh">
+            <div class="flex items-center justify-between"><span class="font-extrabold text-sm gold-text">فرنجية (الكلاسيكية)</span><span class="text-xs bg-amber-500/20 px-2 py-0.5 rounded-full">أكل</span></div>
+            <p class="text-[11px] text-amber-100/70 mt-1">الطاولة العالمية المعروفة: ضرب الحجر الفردي وإرساله للوسط.</p>
+          </div>
+          <div class="variant-card rounded-2xl p-3" data-variant="mahbouseh">
+            <div class="flex items-center justify-between"><span class="font-extrabold text-sm gold-text">محبوسة</span><span class="text-xs bg-amber-500/20 px-2 py-0.5 rounded-full">حبس</span></div>
+            <p class="text-[11px] text-amber-100/70 mt-1">من الزاويتين المتقابلتين: الوقوف على حجر الخصم يحبسه تحته.</p>
+          </div>
+          <div class="variant-card rounded-2xl p-3" data-variant="long">
+            <div class="flex items-center justify-between"><span class="font-extrabold text-sm gold-text">طويلة (نرد / عادة)</span><span class="text-xs bg-amber-500/20 px-2 py-0.5 rounded-full">نفس الاتجاه</span></div>
+            <p class="text-[11px] text-amber-100/70 mt-1">يتحرك اللاعبان بنفس الاتجاه، بلا أكل وبلا حبس (سَدّ فقط).</p>
+          </div>
+          <div class="variant-card rounded-2xl p-3" data-variant="thirtyone">
+            <div class="flex items-center justify-between"><span class="font-extrabold text-sm gold-text">واحد وثلاثين (31)</span><span class="text-xs bg-amber-500/20 px-2 py-0.5 rounded-full">سباق 31</span></div>
+            <p class="text-[11px] text-amber-100/70 mt-1">15 حجراً متراكمة لكل لاعب، اتجاهان متعاكسان، سَدّ فقط.</p>
+          </div>
+        </div>
+      </div>
+      <div class="mb-4 grid grid-cols-2 gap-2.5">
+        <button id="mode-ai" class="variant-card selected rounded-2xl p-2.5 text-center"><div class="text-lg">🤖</div><div class="text-xs font-extrabold gold-text">ضد الكمبيوتر</div></button>
+        <button id="mode-pvp" class="variant-card rounded-2xl p-2.5 text-center"><div class="text-lg">👥</div><div class="text-xs font-extrabold gold-text">لاعبان (نفس الجهاز)</div></button>
+      </div>
+      <div id="diff-row" class="mb-5">
+        <div class="text-xs font-bold text-amber-200/80 mb-2">مستوى الكمبيوتر</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button class="variant-card rounded-xl py-2 text-xs font-bold" data-diff="easy">سهل</button>
+          <button class="variant-card selected rounded-xl py-2 text-xs font-bold" data-diff="medium">متوسط</button>
+          <button class="variant-card rounded-xl py-2 text-xs font-bold" data-diff="hard">صعب</button>
+        </div>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="btn-start-game" class="btn-gold rounded-2xl py-3 text-base flex-1">ابدأ اللعب</button>
+        <button id="btn-close-menu" class="btn-dark rounded-2xl px-4 py-3 text-sm font-bold hidden">عودة</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-black/65 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl w-full max-w-lg p-5 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="rules-title" class="text-lg font-extrabold gold-text">قواعد اللعبة</h2>
+        <button id="btn-close-rules" class="btn-dark rounded-xl px-3 py-1 text-xs font-bold">إغلاق ✕</button>
+      </div>
+      <div id="rules-content" class="space-y-2.5 text-sm text-amber-50/90 leading-relaxed"></div>
+    </div>
+  </div>
+
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-black/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl w-full max-w-sm p-6 text-center">
+      <div class="text-5xl mb-2">🏆</div>
+      <h2 id="victory-title" class="text-2xl font-extrabold gold-text">فاز الأبيض!</h2>
+      <p id="victory-sub" class="text-sm text-amber-100/80 mt-1 mb-4">مبروك الفوز في هذه الجولة</p>
+      <div class="bg-black/35 rounded-2xl p-3 mb-5 flex items-center justify-around border border-amber-400/20">
+        <div><div class="text-xs text-amber-100/60">الأبيض</div><div id="vic-score-w" class="text-2xl font-extrabold gold-text">1</div></div>
+        <div class="h-8 w-px bg-amber-200/20"></div>
+        <div><div class="text-xs text-amber-100/60" id="vic-label-b">الكمبيوتر</div><div id="vic-score-b" class="text-2xl font-extrabold gold-text">0</div></div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="btn-play-again" class="btn-gold rounded-2xl py-3 text-sm font-extrabold">جولة جديدة</button>
+        <button id="btn-vic-menu" class="btn-dark rounded-2xl py-2.5 text-sm font-bold">تغيير نوع اللعبة</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  class SoundEngine {
+    constructor() { this.ctx = null; this.muted = false; }
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
+    playDiceRoll() {
+      if (this.muted) return; this.init(); if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [0, 0.08, 0.16, 0.27, 0.39, 0.52, 0.66].forEach((t, i) => {
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260 + Math.random() * 240, now + t);
+        osc.frequency.exponentialRampToValueAtTime(95, now + t + 0.045);
+        gain.gain.setValueAtTime(Math.max(0.03, 0.14 - i * 0.014), now + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.055);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now + t); osc.stop(now + t + 0.06);
+      });
+    }
+    playMove() {
+      if (this.muted) return; this.init(); if (!this.ctx) return;
+      const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.075);
+      gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.1);
+    }
+    playHit() {
+      if (this.muted) return; this.init(); if (!this.ctx) return;
+      const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+      osc.type = 'square'; osc.frequency.setValueAtTime(190, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.14);
+      gain.gain.setValueAtTime(0.16, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.17);
+    }
+    playBearOff() {
+      if (this.muted) return; this.init(); if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [440, 587].forEach((f, idx) => {
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(f, now + idx * 0.06);
+        gain.gain.setValueAtTime(0.14, now + idx * 0.06); gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.16);
+        osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.17);
+      });
+    }
+    playWin() {
+      if (this.muted) return; this.init(); if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(f, now + i * 0.12);
+        gain.gain.setValueAtTime(0.18, now + i * 0.12); gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
+        osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.36);
+      });
+    }
+  }
+  const sound = new SoundEngine();
+
+  const VARIANTS = {
+    franjieh: {
+      name: 'فرنجية (الكلاسيكية)', shortName: 'فرنجية', hit: true, pin: false, sameDir: false, targetScore: null,
+      rules: [
+        'يبدأ كل لاعب بـ 15 حجراً موزعة بالترتيب العالمي المعروف (الأبيض من 24 باتجاه 1، والأسود من 1 باتجاه 24).',
+        'عند الوقوف على خانة فيها حجر واحد فقط للخصم، يُضرب (يُؤكل) ويُنقل إلى وسط الطاولة (البار).',
+        'لا يمكنك تحريك أي حجر آخر طالما لديك حجر مضروب في الوسط؛ يجب إنزاله أولاً إلى خانة غير محجوزة في بيت الخصم.',
+        'يبدأ جمع الأحجار عندما تصبح جميع أحجارك الـ 15 في بيتك الداخلي (1-6 للأبيض، 19-24 للأسود).',
+        'الفوز العادي = نقطة واحدة. الفوز "مارس" (قبل أن يجمع الخصم أي حجر) = نقطتان.'
+      ]
+    },
+    mahbouseh: {
+      name: 'محبوسة', shortName: 'محبوسة', hit: false, pin: true, sameDir: false, targetScore: null,
+      rules: [
+        'يبدأ كل لاعب بجميع أحجاره الـ 15 مكدسة في زاويته الابتدائية (الأبيض على الخانة 24، الأسود على الخانة 1).',
+        'لا يوجد ضرب أو إرسال للوسط؛ إذا وقفت على خانة فيها حجر واحد للخصم، فإنك "تحبسه" وتضع حجرك فوقه.',
+        'يبقى الحجر المحبوس عاجزاً عن الحركة حتى يغادر حجر الخصم الخانة. لا يمكن للخصم الهبوط على خانة يسيطر عليها حجر فوقي لك.',
+        'إذا تمكن لاعب من حبس آخر حجر للخصم في نقطة البداية (الأم) يفوز فوراً!',
+        'يبدأ الجمع عندما تصبح جميع أحجارك الـ 15 داخل بيتك الداخلي.'
+      ]
+    },
+    long: {
+      name: 'طويلة (نرد / عادة)', shortName: 'طويلة', hit: false, pin: false, sameDir: true, targetScore: null,
+      rules: [
+        'يبدأ الأبيض بأحجاره الـ 15 على الخانة 24 (يتجه نحو 1)، ويبدأ الأسود بأحجاره الـ 15 على الخانة 12 (يتجه نحو 13 مروراً بـ 1 و24).',
+        'كلا اللاعبين يدور عكس عقارب الساعة في نفس الاتجاه تماماً.',
+        'لا يوجد ضرب ولا حبس: أي خانة تحتوي حتى على حجر واحد للخصم تُعد مغلقة ولا يمكن الهبوط عليها.',
+        'الفوز لمن يجمع أحجاره الـ 15 أولاً بعد إدخالها جميعاً إلى بيته الداخلي (1-6 للأبيض، 13-18 للأسود).'
+      ]
+    },
+    thirtyone: {
+      name: 'واحد وثلاثين (31)', shortName: '31', hit: false, pin: false, sameDir: false, targetScore: 31,
+      rules: [
+        'يبدأ كل لاعب بـ 15 حجراً مكدسة في زاويته (الأبيض على 24 متجهاً إلى 1، الأسود على 1 متجهاً إلى 24).',
+        'يتحرك اللاعبان باتجاهين متعاكسين، بدون ضرب وبدون حبس: وجود حجر واحد للخصم يكفي لإغلاق الخانة.',
+        'تُسجل النقاط على جولات متتالية (الفوز = نقطة، والمارس = نقطتان) والبطل هو أول من يصل إلى 31 نقطة.'
+      ]
+    }
+  };
+
+  function stepForPoint(color, pt, variant) {
+    if (color === 'w') return 24 - pt;
+    if (variant === 'long') return (12 - pt + 24) % 24;
+    return pt - 1;
+  }
+  function pointForStep(color, step, variant) {
+    if (color === 'w') return 24 - step;
+    if (variant === 'long') return ((11 - step + 24) % 24) + 1;
+    return step + 1;
+  }
+  function cloneState(s) {
+    return {
+      variant: s.variant, points: s.points.map(a => a.slice()),
+      bar: { w: s.bar.w, b: s.bar.b }, off: { w: s.off.w, b: s.off.b },
+      turn: s.turn, dice: s.dice.slice(), diceUsed: s.diceUsed.slice(),
+      remainingDice: s.remainingDice.slice(), phase: s.phase
+    };
+  }
+  function createInitialPoints(variant) {
+    const pts = Array.from({ length: 25 }, () => []);
+    if (variant === 'franjieh') {
+      pts[24] = Array(2).fill('w'); pts[13] = Array(5).fill('w'); pts[8] = Array(3).fill('w'); pts[6] = Array(5).fill('w');
+      pts[1] = Array(2).fill('b'); pts[12] = Array(5).fill('b'); pts[17] = Array(3).fill('b'); pts[19] = Array(5).fill('b');
+    } else if (variant === 'mahbouseh' || variant === 'thirtyone') {
+      pts[24] = Array(15).fill('w'); pts[1] = Array(15).fill('b');
+    } else if (variant === 'long') {
+      pts[24] = Array(15).fill('w'); pts[12] = Array(15).fill('b');
+    }
+    return pts;
+  }
+  function topOwner(arr) { return arr.length > 0 ? arr[arr.length - 1] : null; }
+  function canBearOff(s, color) {
+    if (s.bar[color] > 0) return false;
+    for (let p = 1; p <= 24; p++) {
+      for (let i = 0; i < s.points[p].length; i++) {
+        if (s.points[p][i] === color && stepForPoint(color, p, s.variant) < 18) return false;
+      }
+    }
+    return true;
+  }
+  function furthestStepOnBoard(s, color) {
+    let minStep = 24;
+    for (let p = 1; p <= 24; p++) {
+      const arr = s.points[p];
+      if (arr.length > 0 && topOwner(arr) === color) {
+        const st = stepForPoint(color, p, s.variant);
+        if (st < minStep) minStep = st;
+      }
+    }
+    return minStep;
+  }
+  function canLandOn(s, color, destPt) {
+    const arr = s.points[destPt];
+    if (arr.length === 0) return true;
+    if (topOwner(arr) === color) return true;
+    const v = VARIANTS[s.variant];
+    if (v.hit || v.pin) return arr.length === 1;
+    return false;
+  }
+  function getLegalMovesForDie(s, color, die) {
+    const moves = [], opp = color === 'w' ? 'b' : 'w';
+    if (s.bar[color] > 0) {
+      const destPt = pointForStep(color, die - 1, s.variant);
+      if (canLandOn(s, color, destPt)) {
+        moves.push({ from: 0, to: destPt, die, isHit: s.points[destPt].length === 1 && topOwner(s.points[destPt]) === opp && VARIANTS[s.variant].hit });
+      }
+      return moves;
+    }
+    const bearOffAllowed = canBearOff(s, color);
+    const furthest = bearOffAllowed ? furthestStepOnBoard(s, color) : 0;
+    for (let p = 1; p <= 24; p++) {
+      const arr = s.points[p];
+      if (arr.length === 0 || topOwner(arr) !== color) continue;
+      const st = stepForPoint(color, p, s.variant), targetStep = st + die;
+      if (targetStep < 24) {
+        const destPt = pointForStep(color, targetStep, s.variant);
+        if (canLandOn(s, color, destPt)) {
+          const isOppSingle = s.points[destPt].length === 1 && topOwner(s.points[destPt]) === opp;
+          moves.push({ from: p, to: destPt, die, isHit: isOppSingle && VARIANTS[s.variant].hit, isPin: isOppSingle && VARIANTS[s.variant].pin });
+        }
+      } else if (bearOffAllowed && (targetStep === 24 || st === furthest)) {
+        moves.push({ from: p, to: 25, die, isBearOff: true });
+      }
+    }
+    return moves;
+  }
+  function applyMoveToState(s, color, move) {
+    const opp = color === 'w' ? 'b' : 'w', v = VARIANTS[s.variant];
+    let hitOccurred = false, pinOccurred = false;
+    if (move.from === 0) s.bar[color]--; else s.points[move.from].pop();
+    if (move.to === 25) s.off[color]++;
+    else {
+      const destArr = s.points[move.to];
+      if (destArr.length === 1 && topOwner(destArr) === opp) {
+        if (v.hit) { destArr.pop(); s.bar[opp]++; hitOccurred = true; }
+        else if (v.pin) pinOccurred = true;
+      }
+      destArr.push(color);
+    }
+    const idx = s.remainingDice.indexOf(move.die);
+    if (idx !== -1) s.remainingDice.splice(idx, 1);
+    return { hitOccurred, pinOccurred };
+  }
+  function getAllUniqueMoves(s, color) {
+    const seen = new Set(), out = [];
+    for (const d of [...new Set(s.remainingDice)]) {
+      for (const m of getLegalMovesForDie(s, color, d)) {
+        const key = `${m.from}-${m.to}-${m.die}`;
+        if (!seen.has(key)) { seen.add(key); out.push(m); }
+      }
+    }
+    return out;
+  }
+  function checkWinner(s) {
+    if (s.off.w >= 15) return { winner: 'w', mars: s.off.b === 0, reason: 'جمع جميع الأحجار' };
+    if (s.off.b >= 15) return { winner: 'b', mars: s.off.w === 0, reason: 'جمع جميع الأحجار' };
+    if (s.variant === 'mahbouseh') {
+      const wStart = s.points[24], bStart = s.points[1];
+      if (wStart.length >= 2 && wStart[0] === 'w' && topOwner(wStart) === 'b') return { winner: 'b', mars: true, reason: 'حبس الأم في نقطة البداية' };
+      if (bStart.length >= 2 && bStart[0] === 'b' && topOwner(bStart) === 'w') return { winner: 'w', mars: true, reason: 'حبس الأم في نقطة البداية' };
+    }
+    return null;
+  }
+  function calcPipCount(s, color) {
+    let total = s.bar[color] * 25;
+    for (let p = 1; p <= 24; p++) {
+      for (let i = 0; i < s.points[p].length; i++) {
+        if (s.points[p][i] === color) total += 24 - stepForPoint(color, p, s.variant);
+      }
+    }
+    return total;
+  }
+  function evaluateStateForAI(s, color, difficulty) {
+    const opp = color === 'w' ? 'b' : 'w', v = VARIANTS[s.variant];
+    const win = checkWinner(s);
+    if (win) return win.winner === color ? 100000 : -100000;
+    let score = (calcPipCount(s, opp) - calcPipCount(s, color)) * 1.4 + s.off[color] * 28 - s.off[opp] * 22;
+    if (v.hit) score += s.bar[opp] * 42 - s.bar[color] * 48;
+    let primeRun = 0, maxPrime = 0;
+    for (let st = 0; st < 24; st++) {
+      const pt = pointForStep(color, st, s.variant), arr = s.points[pt];
+      if (topOwner(arr) === color) {
+        const myCnt = arr.filter(x => x === color).length;
+        if (v.hit ? myCnt >= 2 : true) {
+          primeRun++; if (primeRun > maxPrime) maxPrime = primeRun;
+          score += st >= 18 ? 14 : (st >= 12 ? 9 : 4);
+        } else {
+          primeRun = 0;
+          score -= (st < 18 ? 16 : 22) * (difficulty === 'hard' ? 1.3 : 0.8);
+        }
+        if (v.pin && arr[0] === opp) score += 55 + (24 - st) * 1.5;
+      } else primeRun = 0;
+    }
+    if (maxPrime >= 3) score += maxPrime * (difficulty === 'hard' ? 11 : 6);
+    if (maxPrime >= 6) score += 60;
+    return score;
+  }
+  function findBestTurnSequence(state, color, difficulty) {
+    const results = [], maxNodes = state.remainingDice.length > 2 ? 110 : 80;
+    let visited = 0;
+    function dfs(s, seq) {
+      if (++visited > maxNodes || s.remainingDice.length === 0 || checkWinner(s)) { results.push({ seq, state: s }); return; }
+      const moves = getAllUniqueMoves(s, color);
+      if (moves.length === 0) { results.push({ seq, state: s }); return; }
+      if (moves.length > 8) {
+        moves.sort((a, b) => (b.isHit || b.isPin || b.isBearOff ? 1 : 0) - (a.isHit || a.isPin || a.isBearOff ? 1 : 0));
+        moves.length = 8;
+      }
+      for (const m of moves) {
+        const next = cloneState(s); applyMoveToState(next, color, m); dfs(next, seq.concat(m));
+        if (results.length > 140) return;
+      }
+    }
+    dfs(cloneState(state), []);
+    if (results.length === 0) return [];
+    let maxLen = 0;
+    for (const r of results) if (r.seq.length > maxLen) maxLen = r.seq.length;
+    const valid = results.filter(r => r.seq.length === maxLen);
+    if (difficulty === 'easy') return valid[Math.floor(Math.random() * valid.length)].seq;
+    let best = valid[0], bestScore = -Infinity;
+    for (const r of valid) {
+      let sc = evaluateStateForAI(r.state, color, difficulty);
+      if (difficulty === 'medium') sc += (Math.random() - 
